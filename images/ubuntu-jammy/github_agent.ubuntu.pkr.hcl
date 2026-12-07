@@ -177,7 +177,19 @@ build {
     ], var.custom_shell_commands)
   }
 
-  # Warm pnpm store, pnpm metadata cache and Chromium for shippr/shippr's CI.
+  # Node, corepack and pnpm, then a warm pnpm store, pnpm metadata cache and
+  # Chromium for shippr/shippr's CI.
+  #
+  # Node is the exact version shippr/shippr's mise.toml pins, at
+  # /opt/node-<version>: its `scripts/ci-setup-node` puts that directory on a
+  # job's PATH when it matches the pin, and downloads the pin otherwise, so a
+  # Node bump there never waits for this build. The links in /usr/local/bin
+  # make it the system node too, for the jobs that do not call that script.
+  # The official tarball, checked against the release's SHASUMS256.txt.
+  # corepack is installed with npm, pinned: Node 25 and later bundle none.
+  # `corepack prepare` caches the pnpm of `packageManager` in root's home (the
+  # runners run as root, and sudo resets HOME on Ubuntu).
+  #
   # The workspace is installed once in a scratch directory and thrown away;
   # what stays in the AMI is the content-addressed store (plus the side-effects
   # cache of the packages that build), which a CI job then links from with
@@ -213,6 +225,21 @@ build {
       "scratch=$(mktemp -d /tmp/workspace.XXXXXX)",
       "tar xzf /tmp/workspace-manifests.tgz -C \"$scratch\"",
       "cd \"$scratch\"",
+      "node_version=$(sed -nE 's/^nodejs = \"([0-9]+\\.[0-9]+\\.[0-9]+)\"$/\\1/p' mise.toml)",
+      "test -n \"$node_version\"",
+      "node_dir=/opt/node-$node_version",
+      "tarball=node-v$node_version-linux-x64.tar.gz",
+      "curl -fsSLO https://nodejs.org/dist/v$node_version/$tarball",
+      "curl -fsSL https://nodejs.org/dist/v$node_version/SHASUMS256.txt | grep \" $tarball$\" | sha256sum -c -",
+      "mkdir -p \"$node_dir\"",
+      "tar xzf \"$tarball\" -C \"$node_dir\" --strip-components=1",
+      "rm \"$tarball\"",
+      "export PATH=\"$node_dir/bin:$PATH\"",
+      "npm install -g corepack@0.36.0",
+      "ln -sf \"$node_dir\"/bin/{node,npm,npx,corepack} /usr/local/bin/",
+      "node --version",
+      "corepack --version",
+      "corepack prepare \"$(node -p 'require(\"./package.json\").packageManager')\" --activate",
       "corepack pnpm install --frozen-lockfile --store-dir /opt/pnpm-store --cache-dir /opt/pnpm-cache",
       "PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright corepack pnpm exec playwright install --with-deps chromium",
       "cd /",
@@ -333,7 +360,7 @@ build {
       read_tree /opt/aws/amazon-cloudwatch-agent/bin 4
       read_tree /opt/actions-runner/externals 4
       # The real file: `find` does not follow a symlink given as its root.
-      read_tree "$(readlink -f /usr/bin/node)" 1
+      read_tree "$(readlink -f /usr/local/bin/node)" 1
       for store in /opt/pnpm-store/*/; do
         for index in "$store"index.db* "$store"index; do
           read_tree "$index" 8
