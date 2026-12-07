@@ -40,7 +40,7 @@ name: "Build runner AMI"
 # its mise.toml, the pinned pnpm, a warm pnpm store and Chromium. They come
 # from `workspace-manifests.tgz` (every package.json, the lockfile, patches and
 # mise.toml of that private repository), which its
-# `upload-runner-ami-inputs.yml` puts in S3 on every lockfile change and
+# `upload-runner-ami-inputs.yml` puts in S3 on every change to them and
 # weekly; this role may read that one object.
 #
 # WHY GITHUB-HOSTED, NOT SELF-HOSTED
