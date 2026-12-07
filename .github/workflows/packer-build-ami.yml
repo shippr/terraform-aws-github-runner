@@ -36,11 +36,12 @@ name: "Build runner AMI"
 # WHAT ELSE IS BAKED
 #
 # Besides the runner, the AMI carries what shippr/shippr's test jobs would
-# otherwise download every run: the service images of `test.yml`, the pinned
-# pnpm, a warm pnpm store and Chromium. The store is installed from
-# `workspace-manifests.tgz` (every package.json, the lockfile and patches of
-# that private repository), which its `upload-runner-ami-inputs.yml` puts in
-# S3 on every lockfile change and weekly; this role may read that one object.
+# otherwise download every run: the service images of `test.yml`, the Node of
+# its mise.toml, the pinned pnpm, a warm pnpm store and Chromium. They come
+# from `workspace-manifests.tgz` (every package.json, the lockfile, patches and
+# mise.toml of that private repository), which its
+# `upload-runner-ami-inputs.yml` puts in S3 on every change to them and
+# weekly; this role may read that one object.
 #
 # WHY GITHUB-HOSTED, NOT SELF-HOSTED
 #
@@ -137,6 +138,7 @@ jobs:
         run: |
           aws s3 cp s3://shippr-github-cache-bucket/runner-ami/workspace-manifests.tgz ./workspace-manifests.tgz
           tar xzf workspace-manifests.tgz -O pnpm-lock.yaml > /dev/null
+          tar xzf workspace-manifests.tgz -O mise.toml | grep -E '^nodejs = "[0-9]+\.[0-9]+\.[0-9]+"$'
           aws s3api head-object \
             --bucket shippr-github-cache-bucket \
             --key runner-ami/workspace-manifests.tgz \

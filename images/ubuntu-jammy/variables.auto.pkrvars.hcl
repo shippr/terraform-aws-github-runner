@@ -14,16 +14,10 @@ root_volume_size_gb = 20
 # burst credits run out halfway through.
 instance_type = "m7a.large"
 
+# Node, corepack and pnpm are not here: their versions come from
+# shippr/shippr's mise.toml and package.json, in the workspace manifests, so
+# github_agent.ubuntu.pkr.hcl installs them once that tarball is on the builder.
 custom_shell_commands = [
-  # Install Node 24
-  <<EOT
-  sudo apt-get update
-  sudo apt-get install -y curl
-  curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-  sudo apt-get install -y nodejs
-  EOT
-  ,
-
   # Install Sops
   "wget https://github.com/mozilla/sops/releases/download/v3.8.1/sops_3.8.1_amd64.deb",
   "sudo apt-get install ./sops_3.8.1_amd64.deb",
@@ -43,9 +37,4 @@ custom_shell_commands = [
   "sudo docker pull public.ecr.aws/m1g6j3z8/shippr/valkey:9.1",
   "sudo docker pull public.ecr.aws/localstack/localstack:4",
   "sudo docker pull public.ecr.aws/m1g6j3z8/shippr/stripe-mock:v0.202.0",
-
-  # The pnpm of shippr/shippr's `packageManager`. The runners run as root
-  # (`runner_as_root`), so it goes in root's corepack cache (sudo resets HOME
-  # on Ubuntu). Node 24 still bundles corepack; it was dropped in Node 25.
-  "sudo COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack prepare pnpm@11.7.0 --activate",
 ]
